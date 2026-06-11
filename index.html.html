@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KPI Producción · Crown Holdings · Planta Toluca</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;600;700&family=Space+Mono&family=DM+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+:root{--bg:#0a0f1e;--card:#131d35;--border:rgba(56,189,248,0.12);--accent:#38bdf8;--teal:#2dd4bf;--amber:#fbbf24;--rose:#fb7185;--violet:#a78bfa;--green:#4ade80;--text:#e2e8f0;--muted:#64748b;--dim:#94a3b8}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh}
+body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 50% at 20% 10%,rgba(56,189,248,0.06) 0%,transparent 60%),radial-gradient(ellipse 60% 40% at 80% 80%,rgba(45,212,191,0.05) 0%,transparent 60%);pointer-events:none;z-index:0}
+.grid-bg{position:fixed;inset:0;background-image:linear-gradient(rgba(56,189,248,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,0.03) 1px,transparent 1px);background-size:50px 50px;pointer-events:none;z-index:0}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:500;background:rgba(10,15,30,0.97);border-bottom:1px solid rgba(56,189,248,0.15);backdrop-filter:blur(16px);display:flex;align-items:center;padding:0 24px;height:58px;gap:12px}
+.nav-brand{font-family:'Rajdhani',sans-serif;font-weight:700;font-size:16px;letter-spacing:.1em;color:#fff;margin-right:8px}
+.nav-brand span{color:var(--accent)}
+.nav-sep{width:1px;height:26px;background:rgba(255,255,255,0.1);flex-shrink:0}
+.nav-title{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.1em;color:var(--muted);text-transform:uppercase}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--teal);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* CONTAINER */
+.container{position:relative;z-index:1;max-width:1400px;margin:0 auto;padding:78px 24px 60px}
+
+/* FILTERS */
+.filters{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:24px;align-items:center}
+.filter-group{display:flex;flex-direction:column;gap:4px}
+.filter-label{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+select{background:var(--card);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:13px;padding:7px 12px;outline:none;cursor:pointer;transition:border-color .2s}
+select:hover,select:focus{border-color:var(--accent)}
+.filter-reset{background:rgba(251,113,133,0.1);border:1px solid rgba(251,113,133,0.25);border-radius:8px;color:var(--rose);font-family:'Space Mono',monospace;font-size:10px;letter-spacing:.08em;padding:7px 14px;cursor:pointer;transition:all .2s;margin-top:16px}
+.filter-reset:hover{background:rgba(251,113,133,0.2)}
+
+/* DIVIDER */
+.divider{width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--accent),var(--teal),transparent);margin-bottom:24px;opacity:.35}
+
+/* KPI GRID */
+.kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-bottom:24px}
+.kpi-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px 20px;position:relative;overflow:hidden;transition:transform .3s,box-shadow .3s}
+.kpi-card:hover{transform:translateY(-3px);box-shadow:0 0 30px rgba(56,189,248,0.15)}
+.kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;border-radius:16px 16px 0 0}
+.kpi-card.c1::before{background:linear-gradient(90deg,var(--accent),var(--teal))}
+.kpi-card.c2::before{background:linear-gradient(90deg,var(--rose),var(--amber))}
+.kpi-card.c3::before{background:linear-gradient(90deg,var(--amber),#f97316)}
+.kpi-card.c4::before{background:linear-gradient(90deg,var(--violet),var(--rose))}
+.kpi-card.c5::before{background:linear-gradient(90deg,var(--green),var(--teal))}
+.kpi-label{font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.kpi-value{font-family:'Rajdhani',sans-serif;font-size:32px;font-weight:700;line-height:1}
+.kpi-card.c1 .kpi-value{color:var(--accent)}
+.kpi-card.c2 .kpi-value{color:var(--rose)}
+.kpi-card.c3 .kpi-value{color:var(--amber)}
+.kpi-card.c4 .kpi-value{color:var(--violet)}
+.kpi-card.c5 .kpi-value{color:var(--green)}
+.kpi-unit{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;margin-top:3px}
+.kpi-sub{font-size:11px;color:var(--dim);margin-top:6px}
+
+/* CHARTS */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:18px}
+.charts-grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:18px;margin-bottom:18px}
+@media(max-width:1100px){.charts-grid-3{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){.charts-grid,.charts-grid-3{grid-template-columns:1fr}}
+.chart-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px}
+.chart-title{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:600;color:#fff;margin-bottom:4px}
+.chart-sub{font-size:11px;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:18px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.leg-item{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--dim);font-family:'Space Mono',monospace}
+.leg-dot{width:10px;height:10px;border-radius:3px}
+
+/* TABLE */
+.table-card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:22px;margin-bottom:18px;overflow:hidden}
+.table-wrap{overflow-x:auto;max-height:420px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead{position:sticky;top:0;z-index:10}
+thead th{background:var(--card);font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 10px;text-align:left;border-bottom:1px solid rgba(56,189,248,0.15)}
+tbody tr{border-bottom:1px solid rgba(255,255,255,.04);transition:background .15s;cursor:default}
+tbody tr:hover{background:rgba(56,189,248,.05)}
+tbody td{padding:9px 10px;color:var(--text)}
+.badge{display:inline-block;padding:2px 8px;border-radius:6px;font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.05em}
+.badge-red{background:rgba(251,113,133,.15);color:var(--rose);border:1px solid rgba(251,113,133,.3)}
+.badge-amber{background:rgba(251,191,36,.15);color:var(--amber);border:1px solid rgba(251,191,36,.3)}
+.badge-green{background:rgba(74,222,128,.15);color:var(--green);border:1px solid rgba(74,222,128,.3)}
+
+/* AREA CARDS */
+.area-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:18px}
+.area-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:18px 20px}
+.area-name{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;color:#fff;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.area-icon{font-size:18px}
+.area-bar-wrap{display:flex;flex-direction:column;gap:8px}
+.area-bar-row{display:flex;align-items:center;gap:8px}
+.area-bar-label{font-size:10px;color:var(--dim);width:80px;flex-shrink:0;font-family:'Space Mono',monospace}
+.area-bar-track{flex:1;height:8px;background:rgba(255,255,255,.06);border-radius:100px;overflow:hidden}
+.area-bar-fill{height:100%;border-radius:100px;transition:width .8s cubic-bezier(.34,1.56,.64,1)}
+.area-bar-val{font-size:10px;font-family:'Space Mono',monospace;width:40px;text-align:right;flex-shrink:0}
+
+/* FOOTER */
+footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px;padding-top:18px;border-top:1px solid rgba(255,255,255,.06)}
+footer span{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:.06em}
+.logo-text{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;color:var(--dim);letter-spacing:.1em}
+
+/* ANIMATIONS */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.kpi-card{animation:fadeUp .5s ease both}
+.kpi-card:nth-child(1){animation-delay:.05s}.kpi-card:nth-child(2){animation-delay:.1s}
+.kpi-card:nth-child(3){animation-delay:.15s}.kpi-card:nth-child(4){animation-delay:.2s}
+.kpi-card:nth-child(5){animation-delay:.25s}
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:rgba(56,189,248,.2);border-radius:10px}
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+
+<nav>
+  <div class="nav-brand">CROWN<span>.</span></div>
+  <div class="nav-sep"></div>
+  <div class="nav-title">KPI's Reporte de Producción · Planta Toluca</div>
+  <div class="nav-right">
+    <div style="text-align:right;line-height:1.5">
+      <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.08em;color:var(--muted)">ELABORADO POR</div>
+      <div style="font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;color:var(--text)">José Alberto Hernández Robles</div>
+      <div style="font-family:'Space Mono',monospace;font-size:9px;letter-spacing:.08em;color:var(--muted)">PRACTICANTE · PROCESOS QUÍMICOS · CROWN PLANTA TOLUCA</div>
+    </div>
+    <div style="width:1px;height:28px;background:rgba(255,255,255,0.1)"></div>
+    <div style="display:flex;align-items:center;gap:6px;background:rgba(45,212,191,0.08);border:1px solid rgba(45,212,191,0.25);border-radius:100px;padding:6px 14px;font-size:10px;font-family:'Space Mono',monospace;color:var(--teal)">
+      <div class="live-dot"></div> <span id="liveStatus">EN VIVO</span>
+    </div>
+    <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted)" id="lastUpd">—</div>
+</div>
+</nav>
+
+<div class="container">
+
+  <!-- FILTERS -->
+  <div class="filters">
+    <div class="filter-group">
+      <div class="filter-label">Fecha</div>
+      <select id="fFecha" onchange="applyFilters()">
+        <option value="">Todas las fechas</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Línea</div>
+      <select id="fLinea" onchange="applyFilters()">
+        <option value="">Todas las líneas</option>
+        <option>1A</option><option>1B</option><option>L2</option><option>L3</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Área</div>
+      <select id="fArea" onchange="applyFilters()">
+        <option value="">Todas las áreas</option>
+      </select>
+    </div>
+    <div class="filter-group">
+      <div class="filter-label">Máquina</div>
+      <select id="fMaq" onchange="applyFilters()">
+        <option value="">Todas las máquinas</option>
+      </select>
+    </div>
+    <button class="filter-reset" onclick="resetFilters()">✕ Limpiar filtros</button>
+  </div>
+
+  <div class="divider"></div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card c1"><div class="kpi-label">Registros</div><div class="kpi-value" id="kv0">—</div><div class="kpi-unit">eventos totales</div><div class="kpi-sub" id="ks0">—</div></div>
+    <div class="kpi-card c2"><div class="kpi-label">% Afectación Prom.</div><div class="kpi-value" id="kv1">—</div><div class="kpi-unit">% promedio</div><div class="kpi-sub" id="ks1">—</div></div>
+    <div class="kpi-card c3"><div class="kpi-label">% Desperdicio Prom.</div><div class="kpi-value" id="kv2">—</div><div class="kpi-unit">% promedio</div><div class="kpi-sub" id="ks2">—</div></div>
+    <div class="kpi-card c4"><div class="kpi-label">Área Más Afectada</div><div class="kpi-value" id="kv3" style="font-size:20px">—</div><div class="kpi-unit" id="ku3">—</div><div class="kpi-sub" id="ks3">—</div></div>
+    <div class="kpi-card c5"><div class="kpi-label">Línea Más Afectada</div><div class="kpi-value" id="kv4">—</div><div class="kpi-unit" id="ku4">—</div><div class="kpi-sub" id="ks4">—</div></div>
+  </div>
+
+  <!-- CHARTS ROW 1 -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">% Afectación vs % Desperdicio por Día</div>
+      <div class="chart-sub">Comparativo diario · Junio 2026</div>
+      <div class="legend">
+        <div class="leg-item"><div class="leg-dot" style="background:var(--rose)"></div>% Afectación</div>
+        <div class="leg-item"><div class="leg-dot" style="background:var(--amber)"></div>% Desperdicio</div>
+      </div>
+      <canvas id="chartDia" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">% Afectación vs % Desperdicio por Línea</div>
+      <div class="chart-sub">Promedio por línea de producción</div>
+      <canvas id="chartLinea" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 2 -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">% Afectación por Área</div>
+      <div class="chart-sub">Promedio por área de proceso</div>
+      <canvas id="chartAreaAfect" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">% Desperdicio por Área</div>
+      <div class="chart-sub">Promedio por área de proceso</div>
+      <canvas id="chartAreaDesp" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- CHARTS ROW 3 -->
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="chart-title">Tendencia Diaria — % Afectación</div>
+      <div class="chart-sub">Evolución por línea · cada día</div>
+      <div class="legend">
+        <div class="leg-item"><div class="leg-dot" style="background:#38bdf8"></div>1A</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#2dd4bf"></div>1B</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#a78bfa"></div>L2</div>
+        <div class="leg-item"><div class="leg-dot" style="background:#fb7185"></div>L3</div>
+      </div>
+      <canvas id="chartTendencia" height="220"></canvas>
+    </div>
+    <div class="chart-card">
+      <div class="chart-title">Distribución de Eventos por Área</div>
+      <div class="chart-sub">Cantidad de registros por área</div>
+      <canvas id="chartDonut" height="220"></canvas>
+    </div>
+  </div>
+
+  <!-- CARDS POR ÁREA -->
+  <div class="chart-title" style="margin-bottom:14px;font-size:18px">Resumen por Área</div>
+  <div class="area-grid" id="areaGrid"></div>
+
+  <!-- TABLE -->
+  <div class="table-card">
+    <div class="chart-title" style="margin-bottom:4px">Registro Detallado</div>
+    <div class="chart-sub">Todos los eventos · Junio 2026</div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Fecha</th><th>Línea</th><th>Área</th><th>Máquina</th>
+          <th>% Afectación</th><th>% Desperdicio</th><th>Causa</th>
+        </tr></thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>
+    <span class="logo-text">CROWN HOLDINGS</span>
+    <span>KPI'S PRODUCCIÓN · PLANTA TOLUCA · JUNIO 2026</span>
+    <span>MACRO_KPI_S.xlsm</span>
+  </footer>
+
+</div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────
+const RAW = [{"fecha":"01/06/2026","dia":1,"linea":"1A","area":"Formación","maquina":"Formadores","afectacion":7.08,"desperdicio":2.92,"causa":"F3 atoron en la descarga de lata, baja presion de aire ","problema":""},{"fecha":"01/06/2026","dia":1,"linea":"1A","area":"Transportación","maquina":"Horno De Pernos","afectacion":4.0,"desperdicio":0.0,"causa":"Atorones descarga horno de pernos ","problema":"Mecanico"},{"fecha":"01/06/2026","dia":1,"linea":"1A","area":"Decorado","maquina":"Multinecker","afectacion":4.0,"desperdicio":0.0,"causa":"Herramental Rayado ","problema":"TINTA ABRASIVA"},{"fecha":"01/06/2026","dia":1,"linea":"1B","area":"Decorado","maquina":"Impresora","afectacion":4.0,"desperdicio":0.0,"causa":"Se aborta diseño Amper Original por no coincidir con estandar.","problema":"Proveedor "},{"fecha":"01/06/2026","dia":1,"linea":"L2","area":"Decorado","maquina":"Impresora","afectacion":25.89,"desperdicio":3.35,"causa":"Textos emplastados ","problema":"Proveedor "},{"fecha":"01/06/2026","dia":1,"linea":"L2","area":"Decorado","maquina":"Necker","afectacion":25.89,"desperdicio":0.0,"causa":"Herramental Rayado ","problema":"Mantenimiento "},{"fecha":"01/06/2026","dia":1,"linea":"L2","area":"Formación","maquina":"Formadores","afectacion":25.89,"desperdicio":0.0,"causa":"Golpes en formadores 21,23 y 24 ","problema":""},{"fecha":"01/06/2026","dia":1,"linea":"L3","area":"Lavadoras","maquina":"Lavadora","afectacion":20.0,"desperdicio":2.91,"causa":"Bajo nivel de agua, fuga en tanque, boquillas tapadas ","problema":"Mantenimiento "},{"fecha":"01/06/2026","dia":1,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":8.5,"desperdicio":0.0,"causa":"Falta de tinta en parte superior ","problema":"Problema Operacional"},{"fecha":"02/06/2026","dia":2,"linea":"1A","area":"Decorado","maquina":"Impresora","afectacion":9.82,"desperdicio":3.38,"causa":"Limpieza y ajuste en impresora + cambio de diseño","problema":"Problema Operacional"},{"fecha":"02/06/2026","dia":2,"linea":"1A","area":"Formación","maquina":"Formadores","afectacion":3.0,"desperdicio":0.0,"causa":"Bajo nivel + F3 lata con escalon, F7 mantenimiento semanal","problema":"Mantenimiento "},{"fecha":"02/06/2026","dia":2,"linea":"1B","area":"Decorado","maquina":"Impresora","afectacion":20.5,"desperdicio":0.0,"causa":"Banda de transmisión elongada por chumacera dañada","problema":"Falla mecánica"},{"fecha":"02/06/2026","dia":2,"linea":"L2","area":"Decorado","maquina":"Impresora","afectacion":8.0,"desperdicio":3.26,"causa":"3 cambios de diseño","problema":"Problema Operacional"},{"fecha":"02/06/2026","dia":2,"linea":"L2","area":"Formación","maquina":"Formadores","afectacion":7.51,"desperdicio":0.0,"causa":"F26 mantenimiento semanal, F29 mantenimiento mensual","problema":"Mantenimiento "},{"fecha":"02/06/2026","dia":2,"linea":"L2","area":"Transportación","maquina":"Transportacion","afectacion":7.0,"desperdicio":0.0,"causa":"Lata invertida","problema":"Control de linea"},{"fecha":"02/06/2026","dia":2,"linea":"L2","area":"Decorado","maquina":"Necker","afectacion":7.0,"desperdicio":0.0,"causa":"problemas en entrada a 8 necker","problema":"Control de linea"},{"fecha":"02/06/2026","dia":2,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":4.57,"desperdicio":2.96,"causa":"3 cambios de diseño","problema":"Problema Operacional"},{"fecha":"02/06/2026","dia":2,"linea":"L3","area":"Formación","maquina":"Formadores","afectacion":7.0,"desperdicio":0.0,"causa":"Bajo nivel por formador detenido + F35 reventones","problema":"Mantenimiento "},{"fecha":"03/06/2026","dia":3,"linea":"1A","area":"Decorado","maquina":"Impresora","afectacion":8.0,"desperdicio":3.21,"causa":"Manchas y falta de tinta por presión de estación","problema":"Mantenimiento "},{"fecha":"03/06/2026","dia":3,"linea":"1A","area":"Formación","maquina":"Formadores","afectacion":5.29,"desperdicio":0.0,"causa":"bajo nivel","problema":"Mantenimiento "},{"fecha":"03/06/2026","dia":3,"linea":"1B","area":"Decorado","maquina":"Paletozador","afectacion":0.0,"desperdicio":0.0,"causa":"Tarimas de bastidores mal acomodada","problema":"mal operacion en montacargas "},{"fecha":"03/06/2026","dia":3,"linea":"1B","area":"Decorado","maquina":"Impresora","afectacion":15.0,"desperdicio":0.0,"causa":"velocidad a 1500 latas por diseño táctil","problema":"por proceso de fabricacion "},{"fecha":"03/06/2026","dia":3,"linea":"L2","area":"Lavadoras","maquina":"Lavadora","afectacion":10.28,"desperdicio":2.89,"causa":"lata caída en transfer de lavadora","problema":"Mantenimiento "},{"fecha":"03/06/2026","dia":3,"linea":"L2","area":"Formación","maquina":"Formadores","afectacion":10.28,"desperdicio":0.0,"causa":"bajo nivel","problema":"Mantenimiento "},{"fecha":"03/06/2026","dia":3,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":18.0,"desperdicio":2.72,"causa":"6 cambios de diseño + tinta corrida","problema":"Mantenimiento "},{"fecha":"03/06/2026","dia":3,"linea":"L3","area":"Formación","maquina":"Formadores","afectacion":9.75,"desperdicio":0.0,"causa":"Bajo nivel","problema":"Mantenimiento "},{"fecha":"04/06/2026","dia":4,"linea":"1A","area":"Decorado","maquina":"Atomizadoras","afectacion":21.5,"desperdicio":3.29,"causa":"Exposición de metal","problema":"BARNIZ "},{"fecha":"04/06/2026","dia":4,"linea":"1A","area":"Decorado","maquina":"Impresora","afectacion":16.63,"desperdicio":0.0,"causa":"Cambio de diseño a Amper original","problema":"Proveedor "},{"fecha":"04/06/2026","dia":4,"linea":"1B","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"atorones en el enfilador del G6","problema":"falla Mecanica "},{"fecha":"04/06/2026","dia":4,"linea":"L3","area":"Formación","maquina":"Formadores","afectacion":28.04,"desperdicio":2.78,"causa":"Formador #34, mantenimiento semanal","problema":""},{"fecha":"04/06/2026","dia":4,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"cambio de bandas, cambio de estación 4, cambio de diseño","problema":"Mantenimiento "},{"fecha":"05/06/2026","dia":5,"linea":"1A","area":"Decorado","maquina":"Impresora","afectacion":15.3,"desperdicio":3.26,"causa":"falla en stop de impresora, guardas puenteadas, contaminación de tinta","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"1A","area":"Decorado","maquina":"Necker","afectacion":0.0,"desperdicio":0.0,"causa":"herramental rayado en estación 2","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"1B","area":"Decorado","maquina":"Necker","afectacion":17.3,"desperdicio":0.0,"causa":"Bajo nivel, falla en elevador de lata hacia multinecker","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"1B","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"cambio de diseño a Amper Ice y bajo vacío","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"1B","area":"Horno","maquina":"Horno De Pernos","afectacion":0.0,"desperdicio":0.0,"causa":"falla por tensión en cadena de pernos","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"L2","area":"Decorado","maquina":"Necker","afectacion":13.9,"desperdicio":3.23,"causa":"Atorones en necker","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"L2","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"atorones en track de impresora, cambio de diseño","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"L3","area":"Decorado","maquina":"Necker","afectacion":18.7,"desperdicio":2.77,"causa":"Cambio de cuchilla de descarga del multinecker","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"cambio de diseño a XX Lager Satinado","problema":""},{"fecha":"05/06/2026","dia":5,"linea":"L3","area":"Formación","maquina":"Formadores","afectacion":0.0,"desperdicio":0.0,"causa":"Bajo nivel por paros en mesa de copas","problema":""},{"fecha":"06/06/2026","dia":6,"linea":"1A","area":"Decorado","maquina":"Impresora","afectacion":18.41,"desperdicio":3.11,"causa":"manchas de tinta azul","problema":"Proveedor "},{"fecha":"06/06/2026","dia":6,"linea":"1B","area":"Decorado","maquina":"N/A","afectacion":19.07,"desperdicio":0.0,"causa":"Atoramientos en alimentador G6 y cambios de diseño","problema":""},{"fecha":"06/06/2026","dia":6,"linea":"L2","area":"Decorado","maquina":"Impresora","afectacion":33.64,"desperdicio":3.15,"causa":"Cambios de diseño, ajustes de presión, limpieza de barniz","problema":""},{"fecha":"06/06/2026","dia":6,"linea":"L3","area":"Formación","maquina":"Formadores","afectacion":28.74,"desperdicio":2.66,"causa":"bajo desempeño en formación y falla en la lavadora","problema":""},{"fecha":"06/06/2026","dia":6,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"Cambio de diseño XX Lager, falta de tinta negra","problema":"Proveedor "},{"fecha":"07/06/2026","dia":7,"linea":"1A","area":"Decorado","maquina":"Impresora","afectacion":12.91,"desperdicio":2.98,"causa":"cambio de diseño (Heineken satinado)","problema":"operacion "},{"fecha":"07/06/2026","dia":7,"linea":"1A","area":"Transportación","maquina":"Transportacion","afectacion":0.0,"desperdicio":0.0,"causa":"fallas en envolvedora, transportación de pallets","problema":"Mantenimiento "},{"fecha":"07/06/2026","dia":7,"linea":"1A","area":"Decorado","maquina":"Necker","afectacion":0.0,"desperdicio":0.0,"causa":"fallas en herramental","problema":""},{"fecha":"07/06/2026","dia":7,"linea":"1B","area":"Transportación","maquina":"Transportacion","afectacion":0.0,"desperdicio":0.0,"causa":"fallas en envolvedora y transporte","problema":"Mantenimiento "},{"fecha":"07/06/2026","dia":7,"linea":"L2","area":"Decorado","maquina":"Impresora","afectacion":14.25,"desperdicio":3.05,"causa":"Baja velocidad por tinta termo, cambios de diseño","problema":"operacion "},{"fecha":"07/06/2026","dia":7,"linea":"L2","area":"Horno","maquina":"Horno De Pernos","afectacion":0.0,"desperdicio":0.0,"causa":"atorones en horno y limpieza","problema":""},{"fecha":"07/06/2026","dia":7,"linea":"L2","area":"Transportación","maquina":"Transportacion","afectacion":6.0,"desperdicio":0.0,"causa":"fallas en envolvedora","problema":"Mantenimiento "},{"fecha":"07/06/2026","dia":7,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":15.0,"desperdicio":2.71,"causa":"cambios de diseño (XX Lager), inestabilidad en impresora","problema":"Mantenimiento "},{"fecha":"07/06/2026","dia":7,"linea":"L3","area":"Transportación","maquina":"Transportacion","afectacion":7.21,"desperdicio":0.0,"causa":"fallas en envolvedora y transporte","problema":"Mantenimiento "},{"fecha":"08/06/2026","dia":8,"linea":"1A","area":"Equipo De Apoyo","maquina":"Equipo De Apoyo","afectacion":10.18,"desperdicio":3.12,"causa":"Baja presión de aire / compresor 7","problema":""},{"fecha":"08/06/2026","dia":8,"linea":"1A","area":"Formación","maquina":"Formadores","afectacion":0.0,"desperdicio":0.0,"causa":"Bajo nivel en formación","problema":"Mantenimiento "},{"fecha":"08/06/2026","dia":8,"linea":"1A","area":"Formación","maquina":"Formadores","afectacion":0.0,"desperdicio":0.0,"causa":"Problemas de reformado","problema":"Mantenimiento "},{"fecha":"08/06/2026","dia":8,"linea":"1A","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"Cambios de diseño","problema":"por proceso de fabricacion "},{"fecha":"08/06/2026","dia":8,"linea":"1B","area":"Decorado","maquina":"Impresora","afectacion":17.33,"desperdicio":0.0,"causa":"Cambios de diseño","problema":"por proceso de fabricacion "},{"fecha":"08/06/2026","dia":8,"linea":"1B","area":"Transportación","maquina":"Transportacion","afectacion":0.0,"desperdicio":0.0,"causa":"Atorones en transportación","problema":"Mantenimiento "},{"fecha":"08/06/2026","dia":8,"linea":"1B","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"Falta de tinta","problema":"Problema de maquina"},{"fecha":"08/06/2026","dia":8,"linea":"L2","area":"Decorado","maquina":"Impresora","afectacion":16.73,"desperdicio":3.35,"causa":"Cambios de diseño","problema":"por proceso de fabricacion "},{"fecha":"08/06/2026","dia":8,"linea":"L2","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"Problemas en impresora (barniz / suciedad)","problema":"problema operacional"},{"fecha":"08/06/2026","dia":8,"linea":"L2","area":"Horno","maquina":"Horno","afectacion":0.0,"desperdicio":0.0,"causa":"Fallas eléctricas (horno/sensores)","problema":"problema electrico "},{"fecha":"08/06/2026","dia":8,"linea":"L2","area":"Equipo De Apoyo","maquina":"Equipo De Apoyo","afectacion":0.0,"desperdicio":0.0,"causa":"Baja presión de aire","problema":""},{"fecha":"08/06/2026","dia":8,"linea":"L3","area":"Transportación","maquina":"Transportacion","afectacion":17.09,"desperdicio":2.89,"causa":"Problemas en paletizador (dedos, ciclos)","problema":"Mantenimiento "},{"fecha":"08/06/2026","dia":8,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"Cambios de diseño","problema":"por proceso de fabricacion "},{"fecha":"08/06/2026","dia":8,"linea":"L3","area":"Decorado","maquina":"Impresora","afectacion":0.0,"desperdicio":0.0,"causa":"Problemas en impresora (tinta, ajustes, limpieza)","problema":"problema operacional "},{"fecha":"08/06/2026","dia":8,"linea":"L3","area":"Formación","maquina":"Formadores","afectacion":0.0,"desperdicio":0.0,"causa":"Defectos en formación (camas, reventones)","problema":""},{"fecha":"08/06/2026","dia":8,"linea":"L3","area":"Transportación","maquina":"Transportacion","afectacion":0.0,"desperdicio":0.0,"causa":"Atorones en mesa de aire","problema":""},{"fecha":"09/06/2026","dia":9,"linea":"1A","area":"Decorado","maquina":"Impresora","afectacion":10.0,"desperdicio":3.14,"causa":"Cambio de diseño","problema":"por proceso de fabricacion "},{"fecha":"09/06/2026","dia":9,"linea":"1A","area":"Formación","maquina":"Formadores","afectacion":7.43,"desperdicio":0.0,"causa":"Bajo nivel / mantenimiento formador 17 / reventones","problema":""},{"fecha":"09/06/2026","dia":9,"linea":"1B","area":"Decorado","maquina":"Impresora","afectacion":10.0,"desperdicio":0.0,"causa":"Cambio de diseño","problema":"por proceso de fabricacion "},{"fecha":"09/06/2026","dia":9,"linea":"1B","area":"Formación","maquina":"Formadores","afectacion":8.51,"desperdicio":0.0,"causa":"Bajo nivel / mantenimiento / reventones","problema":""},{"fecha":"09/06/2026","dia":9,"linea":"L2","area":"Formación","maquina":"Formadores","afectacion":15.0,"desperdicio":3.37,"causa":"Lata ovalada, daño en necker, correcciones en formadores","problema":"Mantenimiento "},{"fecha":"09/06/2026","dia":9,"linea":"L2","area":"Decorado","maquina":"Impresora","afectacion":16.2,"desperdicio":0.0,"causa":"Cambios de diseño, variación de tono / mancha por presión","problema":"proceso de fabricacion "},{"fecha":"09/06/2026","dia":9,"linea":"L3","area":"Decorado","maquina":"Paletizador","afectacion":20.0,"desperdicio":2.91,"causa":"Fallas mecánicas y eléctricas / dedos de giro / escuadrador","problema":""},{"fecha":"09/06/2026","dia":9,"linea":"L3","area":"Formación","maquina":"Formadores","afectacion":8.04,"desperdicio":0.0,"causa":"Reventones en línea","problema":""},{"fecha":"09/06/2026","dia":9,"linea":"L3","area":"Decorado","maquina":"Necker","afectacion":5.0,"desperdicio":0.0,"causa":"Atorones en descarga","problema":""}];
+
+const SHEET_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTV2l_ksnTJSneoNPkNhZ5wJY84X5qzXETV4biU2we4Y83aphP0YNMlVlv3NJXU4gXBd5Hz7FAbv6wB/pub?gid=1299025922&single=true&output=csv';
+const INTERVAL_SEC = 30;
+
+// ─── STATE ───────────────────────────────────────────────
+let filtered = [...RAW];
+let charts = {};
+let countdown = INTERVAL_SEC;
+let countdownId = null;
+
+// ─── INIT ────────────────────────────────────────────────
+Chart.defaults.color='#64748b';
+Chart.defaults.font.family="'DM Sans',sans-serif";
+Chart.defaults.plugins.tooltip.backgroundColor='#0a0f1e';
+Chart.defaults.plugins.tooltip.borderColor='rgba(56,189,248,0.3)';
+Chart.defaults.plugins.tooltip.borderWidth=1;
+Chart.defaults.plugins.tooltip.padding=12;
+
+window.addEventListener('DOMContentLoaded',()=>{
+  populateFilters();
+  renderAll();
+  fetchLive();
+  startCountdown();
+});
+
+function startCountdown(){
+  clearInterval(countdownId);
+  countdown = INTERVAL_SEC;
+  countdownId = setInterval(()=>{
+    countdown--;
+    document.getElementById('lastUpd').textContent = `↻ en ${countdown}s`;
+    if(countdown <= 0){
+      countdown = INTERVAL_SEC;
+      fetchLive();
+    }
+  }, 1000);
+}
+
+async function fetchLive(){
+  try{
+    const res = await fetch(SHEET_URL + '&_t=' + Date.now(), {mode:'cors', signal:AbortSignal.timeout(10000)});
+    if(!res.ok) throw new Error();
+    const csv = await res.text();
+    const rows = Papa.parse(csv, {skipEmptyLines:true}).data;
+    const data = parseSheet(rows);
+    if(data && data.length > 0){
+      // Update RAW with live data
+      RAW.length = 0;
+      data.forEach(r => RAW.push(r));
+      applyFilters();
+      const t = new Date().toLocaleTimeString('es-MX');
+      document.getElementById('lastUpd').textContent = '✓ ' + t;
+      document.getElementById('liveStatus').textContent = 'EN VIVO';
+    }
+  } catch(e){
+    document.getElementById('lastUpd').textContent = '📋 Datos locales';
+  }
+}
+
+function parseSheet(rows){
+  let hi = -1;
+  for(let i = 0; i < rows.length; i++){
+    if(rows[i].some(c => String(c).toUpperCase().includes('FECHA'))){ hi = i; break; }
+  }
+  if(hi < 0) return null;
+  const h = rows[hi].map(c => String(c).trim().toUpperCase());
+  const fi = h.findIndex(c => c.includes('FECHA'));
+  const li = h.findIndex(c => c === 'LINEA' || c === 'LÍNEA');
+  const ai = h.findIndex(c => c.includes('ÁREA') || c === 'AREA');
+  const mi = h.findIndex(c => c === 'MAQUINA' || c.includes('MÁQUINA'));
+  const pafi = h.findIndex(c => c.includes('AFECTACION') || c.includes('AFECTACIÓN'));
+  const pdei = h.findIndex(c => c.includes('DESPERDICIO'));
+  const ci = h.findIndex(c => c === 'CAUSA');
+  const data = [];
+  for(let i = hi+1; i < rows.length; i++){
+    const row = rows[i];
+    const linea = String(row[li]||'').trim();
+    if(!linea || !['1A','1B','L2','L3'].includes(linea)) continue;
+    const area = String(row[ai]||'').trim();
+    if(!area || area.toLowerCase() === 'nan') continue;
+    let fecha = String(row[fi]||'').trim();
+    // Try to parse Excel serial date
+    if(!isNaN(fecha) && fecha !== ''){
+      const d = new Date(Math.round((parseFloat(fecha)-25569)*86400*1000));
+      fecha = String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+    }
+    const afect = parseFloat(String(row[pafi]||'0').replace(',','.')) || 0;
+    const desp  = parseFloat(String(row[pdei]||'0').replace(',','.')) || 0;
+    const causa = String(row[ci]||'');
+    // Extract day from fecha DD/MM/YYYY
+    const parts = fecha.split('/');
+    const dia = parts.length >= 2 ? parseInt(parts[0]) : 0;
+    data.push({ fecha, dia, linea, area: area.trim(), maquina: String(row[mi]||'N/A').trim() || 'N/A', afectacion: afect, desperdicio: desp, causa, problema: '' });
+  }
+  return data.length ? data : null;
+}
+
+function fmt(n){return Number(n).toLocaleString('es-MX',{maximumFractionDigits:1});}
+
+// ─── FILTERS ─────────────────────────────────────────────
+function populateFilters(){
+  const fechas=[...new Set(RAW.map(r=>r.fecha))].sort();
+  const areas=[...new Set(RAW.map(r=>r.area))].sort();
+  const maqList=[...new Set(RAW.map(r=>r.maquina))].sort();
+  const fF=document.getElementById('fFecha');
+  fechas.forEach(f=>{const o=document.createElement('option');o.value=f;o.textContent=f;fF.appendChild(o);});
+  const fA=document.getElementById('fArea');
+  areas.forEach(a=>{const o=document.createElement('option');o.value=a;o.textContent=a;fA.appendChild(o);});
+  const fM=document.getElementById('fMaq');
+  maqList.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;fM.appendChild(o);});
+}
+
+function applyFilters(){
+  const f=document.getElementById('fFecha').value;
+  const l=document.getElementById('fLinea').value;
+  const a=document.getElementById('fArea').value;
+  const m=document.getElementById('fMaq').value;
+  filtered=RAW.filter(r=>
+    (!f||r.fecha===f) && (!l||r.linea===l) &&
+    (!a||r.area===a) && (!m||r.maquina===m)
+  );
+  renderAll();
+}
+
+function resetFilters(){
+  document.getElementById('fFecha').value='';
+  document.getElementById('fLinea').value='';
+  document.getElementById('fArea').value='';
+  document.getElementById('fMaq').value='';
+  filtered=[...RAW];
+  renderAll();
+}
+
+// ─── RENDER ALL ──────────────────────────────────────────
+function renderAll(){
+  renderKPIs();
+  renderChartDia();
+  renderChartLinea();
+  renderChartArea();
+  renderChartTendencia();
+  renderChartDonut();
+  renderAreaCards();
+  renderTable();
+}
+
+// ─── KPIs ────────────────────────────────────────────────
+function renderKPIs(){
+  const d=filtered;
+  const n=d.length;
+  const avgA=d.length?d.reduce((s,r)=>s+r.afectacion,0)/n:0;
+  const avgD=d.length?d.reduce((s,r)=>s+r.desperdicio,0)/n:0;
+  const areaMap={};
+  d.forEach(r=>{if(!areaMap[r.area])areaMap[r.area]={sum:0,cnt:0};areaMap[r.area].sum+=r.afectacion;areaMap[r.area].cnt++;});
+  let worstArea='—',worstAreaVal=0;
+  Object.entries(areaMap).forEach(([a,v])=>{const avg=v.sum/v.cnt;if(avg>worstAreaVal){worstAreaVal=avg;worstArea=a;}});
+  const lineaMap={};
+  d.forEach(r=>{if(!lineaMap[r.linea])lineaMap[r.linea]={sum:0,cnt:0};lineaMap[r.linea].sum+=r.afectacion;lineaMap[r.linea].cnt++;});
+  let worstLinea='—',worstLineaVal=0;
+  Object.entries(lineaMap).forEach(([l,v])=>{const avg=v.sum/v.cnt;if(avg>worstLineaVal){worstLineaVal=avg;worstLinea=l;}});
+  document.getElementById('kv0').textContent=n;
+  document.getElementById('ks0').textContent=`${[...new Set(d.map(r=>r.fecha))].length} días registrados`;
+  document.getElementById('kv1').textContent=fmt(avgA)+'%';
+  document.getElementById('ks1').textContent=`Max: ${fmt(Math.max(...d.map(r=>r.afectacion)))}%`;
+  document.getElementById('kv2').textContent=fmt(avgD)+'%';
+  document.getElementById('ks2').textContent=`Max: ${fmt(Math.max(...d.map(r=>r.desperdicio)))}%`;
+  document.getElementById('kv3').textContent=worstArea;
+  document.getElementById('ku3').textContent=fmt(worstAreaVal)+'% promedio';
+  document.getElementById('ks3').textContent='mayor afectación promedio';
+  document.getElementById('kv4').textContent=worstLinea;
+  document.getElementById('ku4').textContent=fmt(worstLineaVal)+'% promedio';
+  document.getElementById('ks4').textContent='mayor afectación promedio';
+}
+
+// ─── CHART DÍA ───────────────────────────────────────────
+function renderChartDia(){
+  const dias=[...new Set(filtered.map(r=>r.dia))].sort((a,b)=>a-b);
+  const labels=dias.map(d=>d+'/Jun');
+  const afect=dias.map(d=>{const rows=filtered.filter(r=>r.dia===d&&r.afectacion>0);return rows.length?fmt(rows.reduce((s,r)=>s+r.afectacion,0)/rows.length):0;});
+  const desp=dias.map(d=>{const rows=filtered.filter(r=>r.dia===d&&r.desperdicio>0);return rows.length?fmt(rows.reduce((s,r)=>s+r.desperdicio,0)/rows.length):0;});
+  if(charts.dia){charts.dia.data.labels=labels;charts.dia.data.datasets[0].data=afect;charts.dia.data.datasets[1].data=desp;charts.dia.update('active');return;}
+  charts.dia=new Chart(document.getElementById('chartDia'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'% Afectación',data:afect,backgroundColor:'rgba(251,113,133,0.75)',borderColor:'#fb7185',borderWidth:1.5,borderRadius:5,borderSkipped:false},
+      {label:'% Desperdicio',data:desp,backgroundColor:'rgba(251,191,36,0.75)',borderColor:'#fbbf24',borderWidth:1.5,borderRadius:5,borderSkipped:false},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y}%`}}},
+      scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{family:"'Space Mono',monospace",size:9},color:'#94a3b8'}},
+              y:{grid:{color:'rgba(56,189,248,0.07)'},ticks:{font:{family:"'Space Mono',monospace",size:9},color:'#64748b',callback:v=>v+'%'}}}}
+  });
+}
+
+// ─── CHART LÍNEA ─────────────────────────────────────────
+function renderChartLinea(){
+  const lineas=['1A','1B','L2','L3'];
+  const afect=lineas.map(l=>{const rows=filtered.filter(r=>r.linea===l&&r.afectacion>0);return rows.length?parseFloat((rows.reduce((s,r)=>s+r.afectacion,0)/rows.length).toFixed(2)):0;});
+  const desp=lineas.map(l=>{const rows=filtered.filter(r=>r.linea===l&&r.desperdicio>0);return rows.length?parseFloat((rows.reduce((s,r)=>s+r.desperdicio,0)/rows.length).toFixed(2)):0;});
+  if(charts.linea){charts.linea.data.datasets[0].data=afect;charts.linea.data.datasets[1].data=desp;charts.linea.update('active');return;}
+  charts.linea=new Chart(document.getElementById('chartLinea'),{
+    type:'bar',
+    data:{labels:lineas,datasets:[
+      {label:'% Afectación',data:afect,backgroundColor:['rgba(56,189,248,0.8)','rgba(45,212,191,0.8)','rgba(167,139,250,0.8)','rgba(251,113,133,0.8)'],borderColor:['#38bdf8','#2dd4bf','#a78bfa','#fb7185'],borderWidth:1.5,borderRadius:6,borderSkipped:false},
+      {label:'% Desperdicio',data:desp,backgroundColor:['rgba(56,189,248,0.35)','rgba(45,212,191,0.35)','rgba(167,139,250,0.35)','rgba(251,113,133,0.35)'],borderColor:['#38bdf8','#2dd4bf','#a78bfa','#fb7185'],borderWidth:1.5,borderRadius:6,borderSkipped:false},
+    ]},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:true,position:'bottom',labels:{font:{family:"'Space Mono',monospace",size:9},color:'#64748b',padding:12,usePointStyle:true}}},
+      scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{family:"'Rajdhani',sans-serif",size:14,weight:'600'},color:'#94a3b8'}},
+              y:{grid:{color:'rgba(56,189,248,0.07)'},ticks:{font:{family:"'Space Mono',monospace",size:9},color:'#64748b',callback:v=>v+'%'}}}}
+  });
+}
+
+// ─── CHART ÁREA ──────────────────────────────────────────
+function renderChartArea(){
+  const areas=[...new Set(filtered.map(r=>r.area))].sort();
+  const afect=areas.map(a=>{const rows=filtered.filter(r=>r.area===a&&r.afectacion>0);return rows.length?parseFloat((rows.reduce((s,r)=>s+r.afectacion,0)/rows.length).toFixed(2)):0;});
+  const desp=areas.map(a=>{const rows=filtered.filter(r=>r.area===a&&r.desperdicio>0);return rows.length?parseFloat((rows.reduce((s,r)=>s+r.desperdicio,0)/rows.length).toFixed(2)):0;});
+  const colors=['rgba(56,189,248,0.8)','rgba(45,212,191,0.8)','rgba(167,139,250,0.8)','rgba(251,113,133,0.8)','rgba(251,191,36,0.8)','rgba(74,222,128,0.8)'];
+  if(charts.areaA){charts.areaA.data.labels=areas;charts.areaA.data.datasets[0].data=afect;charts.areaA.update('active');}
+  else charts.areaA=new Chart(document.getElementById('chartAreaAfect'),{
+    type:'bar',data:{labels:areas,datasets:[{label:'% Afectación',data:afect,backgroundColor:colors,borderColor:['#38bdf8','#2dd4bf','#a78bfa','#fb7185','#fbbf24','#4ade80'],borderWidth:1.5,borderRadius:6,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x}%`}}},
+      scales:{x:{grid:{color:'rgba(56,189,248,0.07)'},ticks:{font:{family:"'Space Mono',monospace",size:9},color:'#64748b',callback:v=>v+'%'}},
+              y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{family:"'Rajdhani',sans-serif",size:12,weight:'600'},color:'#94a3b8'}}}}
+  });
+  if(charts.areaD){charts.areaD.data.labels=areas;charts.areaD.data.datasets[0].data=desp;charts.areaD.update('active');}
+  else charts.areaD=new Chart(document.getElementById('chartAreaDesp'),{
+    type:'bar',data:{labels:areas,datasets:[{label:'% Desperdicio',data:desp,backgroundColor:colors.map(c=>c.replace('0.8','0.6')),borderColor:['#38bdf8','#2dd4bf','#a78bfa','#fb7185','#fbbf24','#4ade80'],borderWidth:1.5,borderRadius:6,borderSkipped:false}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.parsed.x}%`}}},
+      scales:{x:{grid:{color:'rgba(56,189,248,0.07)'},ticks:{font:{family:"'Space Mono',monospace",size:9},color:'#64748b',callback:v=>v+'%'}},
+              y:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{family:"'Rajdhani',sans-serif",size:12,weight:'600'},color:'#94a3b8'}}}}
+  });
+}
+
+// ─── CHART TENDENCIA ─────────────────────────────────────
+function renderChartTendencia(){
+  const dias=[...new Set(filtered.map(r=>r.dia))].sort((a,b)=>a-b);
+  const labels=dias.map(d=>d+'/Jun');
+  const lineas=['1A','1B','L2','L3'];
+  const cols=['#38bdf8','#2dd4bf','#a78bfa','#fb7185'];
+  const datasets=lineas.map((l,i)=>({
+    label:l,
+    data:dias.map(d=>{const rows=filtered.filter(r=>r.linea===l&&r.dia===d&&r.afectacion>0);return rows.length?parseFloat((rows.reduce((s,r)=>s+r.afectacion,0)/rows.length).toFixed(2)):null;}),
+    borderColor:cols[i],backgroundColor:cols[i]+'22',borderWidth:2,pointBackgroundColor:cols[i],pointBorderColor:'#0a0f1e',pointBorderWidth:2,pointRadius:5,fill:false,tension:0.3,spanGaps:true
+  }));
+  if(charts.tend){charts.tend.data.labels=labels;datasets.forEach((ds,i)=>{charts.tend.data.datasets[i].data=ds.data;});charts.tend.update('active');return;}
+  charts.tend=new Chart(document.getElementById('chartTendencia'),{
+    type:'line',data:{labels,datasets},
+    options:{responsive:true,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.parsed.y}%`}}},
+      scales:{x:{grid:{color:'rgba(255,255,255,0.04)'},ticks:{font:{family:"'Space Mono',monospace",size:9},color:'#94a3b8'}},
+              y:{grid:{color:'rgba(56,189,248,0.07)'},ticks:{font:{family:"'Space Mono',monospace",size:9},color:'#64748b',callback:v=>v+'%'}}}}
+  });
+}
+
+// ─── CHART DONUT ─────────────────────────────────────────
+function renderChartDonut(){
+  const areas=[...new Set(filtered.map(r=>r.area))].sort();
+  const counts=areas.map(a=>filtered.filter(r=>r.area===a).length);
+  const cols=['rgba(56,189,248,0.8)','rgba(45,212,191,0.8)','rgba(167,139,250,0.8)','rgba(251,113,133,0.8)','rgba(251,191,36,0.8)','rgba(74,222,128,0.8)'];
+  if(charts.donut){charts.donut.data.labels=areas;charts.donut.data.datasets[0].data=counts;charts.donut.update('active');return;}
+  charts.donut=new Chart(document.getElementById('chartDonut'),{
+    type:'doughnut',data:{labels:areas,datasets:[{data:counts,backgroundColor:cols,borderColor:['#38bdf8','#2dd4bf','#a78bfa','#fb7185','#fbbf24','#4ade80'],borderWidth:2,hoverOffset:8}]},
+    options:{responsive:true,cutout:'65%',plugins:{legend:{display:true,position:'bottom',labels:{font:{family:"'Space Mono',monospace",size:9},color:'#64748b',padding:12,usePointStyle:true}},
+      tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${ctx.parsed} eventos (${(ctx.parsed/filtered.length*100).toFixed(0)}%)`}}}}
+  });
+}
+
+// ─── AREA CARDS ──────────────────────────────────────────
+const AREA_ICONS={'Decorado':'🎨','Formación':'⚙️','Transportación':'🚛','Lavadoras':'💧','Horno':'🔥','Equipo De Apoyo':'🔧'};
+const AREA_COLORS={'Decorado':'var(--accent)','Formación':'var(--teal)','Transportación':'var(--violet)','Lavadoras':'#60a5fa','Horno':'var(--amber)','Equipo De Apoyo':'var(--rose)'};
+
+function renderAreaCards(){
+  const areas=[...new Set(filtered.map(r=>r.area))].sort();
+  const maxAfect=Math.max(...filtered.map(r=>r.afectacion))||1;
+  const maxDesp=Math.max(...filtered.filter(r=>r.desperdicio>0).map(r=>r.desperdicio))||1;
+  const grid=document.getElementById('areaGrid');
+  grid.innerHTML='';
+  areas.forEach(area=>{
+    const rows=filtered.filter(r=>r.area===area);
+    const rowsA=rows.filter(r=>r.afectacion>0);
+    const rowsD=rows.filter(r=>r.desperdicio>0);
+    const avgA=rowsA.length?rowsA.reduce((s,r)=>s+r.afectacion,0)/rowsA.length:0;
+    const avgD=rowsD.length?rowsD.reduce((s,r)=>s+r.desperdicio,0)/rowsD.length:0;
+    const maxA=rows.length?Math.max(...rows.map(r=>r.afectacion)):0;
+    const maqMap={};
+    rows.forEach(r=>{if(!maqMap[r.maquina])maqMap[r.maquina]=0;maqMap[r.maquina]++;});
+    const topMaq=Object.entries(maqMap).sort((a,b)=>b[1]-a[1])[0];
+    const color=AREA_COLORS[area]||'var(--accent)';
+    const icon=AREA_ICONS[area]||'🏭';
+    const pctA=Math.min((avgA/30)*100,100).toFixed(0);
+    const pctD=Math.min((avgD/5)*100,100).toFixed(0);
+    grid.innerHTML+=`
+    <div class="area-card">
+      <div class="area-name"><span class="area-icon">${icon}</span>${area}</div>
+      <div class="area-bar-wrap">
+        <div class="area-bar-row">
+          <div class="area-bar-label" style="color:${color}">% Afectación</div>
+          <div class="area-bar-track"><div class="area-bar-fill" style="width:${pctA}%;background:${color}"></div></div>
+          <div class="area-bar-val" style="color:${color}">${fmt(avgA)}%</div>
+        </div>
+        <div class="area-bar-row">
+          <div class="area-bar-label" style="color:var(--amber)">% Desperdicio</div>
+          <div class="area-bar-track"><div class="area-bar-fill" style="width:${pctD}%;background:var(--amber)"></div></div>
+          <div class="area-bar-val" style="color:var(--amber)">${fmt(avgD)}%</div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;margin-top:12px;flex-wrap:wrap;gap:6px">
+        <div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">${rows.length} eventos · Máx: <span style="color:var(--rose)">${fmt(maxA)}%</span></div>
+        ${topMaq?`<div style="font-family:'Space Mono',monospace;font-size:9px;color:var(--muted)">Top: <span style="color:var(--dim)">${topMaq[0]}</span></div>`:''}
+      </div>
+    </div>`;
+  });
+}
+
+// ─── TABLE ───────────────────────────────────────────────
+function renderTable(){
+  const tb=document.getElementById('tableBody');
+  tb.innerHTML='';
+  filtered.forEach(r=>{
+    const aClass=r.afectacion>=20?'badge-red':r.afectacion>=10?'badge-amber':'badge-green';
+    const dClass=r.desperdicio>=3?'badge-red':r.desperdicio>=1?'badge-amber':'badge-green';
+    tb.innerHTML+=`<tr>
+      <td style="font-family:'Space Mono',monospace;font-size:11px;white-space:nowrap">${r.fecha}</td>
+      <td><span style="font-family:'Rajdhani',sans-serif;font-weight:700;font-size:14px">${r.linea}</span></td>
+      <td style="font-size:12px">${r.area}</td>
+      <td style="font-size:12px;color:var(--dim)">${r.maquina}</td>
+      <td><span class="badge ${aClass}">${r.afectacion>0?r.afectacion.toFixed(1)+'%':'—'}</span></td>
+      <td><span class="badge ${dClass}">${r.desperdicio>0?r.desperdicio.toFixed(1)+'%':'—'}</span></td>
+      <td style="font-size:11px;color:var(--dim);max-width:300px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${r.causa}">${r.causa||'—'}</td>
+    </tr>`;
+  });
+}
+</script>
+</body>
+</html>
